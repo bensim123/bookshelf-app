@@ -4,7 +4,7 @@
 **Current File:** `index.html` (self-contained PWA — React via CDN, no build step)
 **Project Type:** Mobile-first book tracker, deployed as a PWA installable on iPhone
 **Ultimate Goal:** Native iOS app via Capacitor
-**Service Worker:** bookshelf-v16
+**Service Worker:** bookshelf-v17
 
 -----
 
@@ -341,6 +341,9 @@ See earlier doc versions. Key features built: barcode/cover/search add, detail m
 - Optional: set `AI_PROXY_URL` in `index.html` to a server that holds the Claude key (e.g. a Cloudflare Worker) to get AI-written suggestions; failures fall back to Open Library.
 - Search: autocomplete dropdown (debounced, 3+ chars), native spellcheck/autocorrect enabled, fuzzy retry with a "close matches" notice when nothing matches.
 - Still needing AI/proxy: cover-photo recognition (CoverScanner).
+
+**Session 15 (SW v17)**
+- Wishlist sharing rebuilt (`WishlistExport`): choose exactly which books (checkboxes, filter, All/None/Top picks/Any priority), per-book gift priority (★ nice to have, ★★ really want, ★★★ top pick; stored as `giftPriority`), toggle what's included (Amazon / B&N / Half Price links, price, format, year, priority, personal notes, compact mode), sort (priority/title/author/recent), title + recipient + message, editable live preview, and Share / Email / Text / Copy / PDF. Options persist as `exportPrefs`.
 
 -----
 
