@@ -77,7 +77,7 @@
 <script>
   if('serviceWorker' in navigator){
     const SW=`
-const CACHE='bookshelf-v337';
+const CACHE='bookshelf-v338';
 const SHELL=[
   'https://unpkg.com/react@18/umd/react.production.min.js',
   'https://unpkg.com/react-dom@18/umd/react-dom.production.min.js',
@@ -103,7 +103,7 @@ self.addEventListener('fetch',e=>{
       const blob=new Blob([SW],{type:'application/javascript'});
       const url=URL.createObjectURL(blob);
       navigator.serviceWorker.register(url,{scope:'/'}).then(reg=>{
-        console.log('SW v337 ok');
+        console.log('SW v338 ok');
         URL.revokeObjectURL(url);
         window._swReg=reg;
         // When a new SW version installs, it calls skipWaiting() and clients.claim().
@@ -1820,9 +1820,28 @@ function SearchPanel({onAdd,onAddWishlist,onClose,initialMode="books",initialQue
   const [errIsbn,setErrIsbn]=useState("");
   const [format,setFormat]=useState("all"); // books mode format filter
   const autoRan=useRef(false);
+  const [ac,setAc]=useState([]);const [showAc,setShowAc]=useState(false);
+  // Autocomplete (books mode): debounced title suggestions from Open Library
+  useEffect(()=>{
+    const t=q.trim();
+    if(searchMode!=="books"||t.length<3||/^\d[\d-]*$/.test(t)){setAc([]);return;}
+    let live=true;
+    const h=setTimeout(async()=>{
+      try{
+        const r=await fetch(`${OL_SEARCH}?q=${encodeURIComponent(t)}&limit=8&fields=title,author_name`);
+        if(!r.ok||!live)return;
+        const docs=(await r.json())?.docs||[];
+        const seen=new Set(),out=[];
+        docs.forEach(d=>{const k=(d.title||"").toLowerCase();if(!d.title||seen.has(k))return;seen.add(k);out.push({title:d.title,author:d.author_name?.[0]||""});});
+        if(live)setAc(out.slice(0,6));
+      }catch{}
+    },300);
+    return()=>{live=false;clearTimeout(h);};
+  },[q,searchMode]);
   useEffect(()=>{if(initialQuery&&!autoRan.current){autoRan.current=true;go();}},[]); // auto-search when launched with a pre-filled query
-  async function go(){
-    const query=q.trim();if(!query)return;
+  async function go(override){
+    const query=(typeof override==="string"?override:q).trim();if(!query)return;
+    setShowAc(false);
     setBusy(true);setErr("");setErrIsbn("");setRes([]);
     try{
       if(searchMode==="author"){
@@ -1991,7 +2010,8 @@ function SearchPanel({onAdd,onAddWishlist,onClose,initialMode="books",initialQue
         </button>
       ))}
     </div>
-    <div style={{display:"flex",gap:8,marginBottom:searchMode==="books"?10:14}}><input value={q} onChange={e=>setQ(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();go();}}} autoComplete="off" autoCorrect="off" spellCheck="false" placeholder={placeholder} style={{flex:1,border:`1.5px solid ${P.border}`,borderRadius:12,padding:"12px 14px",fontFamily:"'Nunito',sans-serif",fontSize:15,background:P.bgSurface,color:P.text,outline:"none"}}/><button onClick={e=>{e.preventDefault();e.stopPropagation();go();}} disabled={busy} style={{background:busy?P.disabledBtn:P.accent,color:"#fff",border:"none",borderRadius:12,padding:"12px 20px",cursor:busy?"default":"pointer",fontFamily:"'Nunito',sans-serif",fontWeight:800,fontSize:15,minWidth:60}}>{busy?"…":"Go"}</button></div>
+    <div style={{display:"flex",gap:8,marginBottom:searchMode==="books"?10:14}}><input value={q} onChange={e=>{setQ(e.target.value);setShowAc(true);}} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();go();}}} autoComplete="on" autoCorrect="on" autoCapitalize="words" spellCheck={true} enterKeyHint="search" onFocus={()=>setShowAc(true)} placeholder={placeholder} style={{flex:1,border:`1.5px solid ${P.border}`,borderRadius:12,padding:"12px 14px",fontFamily:"'Nunito',sans-serif",fontSize:15,background:P.bgSurface,color:P.text,outline:"none"}}/><button onClick={e=>{e.preventDefault();e.stopPropagation();go();}} disabled={busy} style={{background:busy?P.disabledBtn:P.accent,color:"#fff",border:"none",borderRadius:12,padding:"12px 20px",cursor:busy?"default":"pointer",fontFamily:"'Nunito',sans-serif",fontWeight:800,fontSize:15,minWidth:60}}>{busy?"…":"Go"}</button></div>
+    {showAc&&ac.length>0&&!busy&&res.length===0&&searchMode==="books"&&<div style={{background:P.bgCard,border:`1px solid ${P.border}`,borderRadius:12,marginTop:-4,marginBottom:12,overflow:"hidden"}}>{ac.map((a,i2)=><div key={i2} onClick={()=>{setQ(a.title);go(a.title);}} style={{padding:"10px 14px",cursor:"pointer",borderBottom:i2<ac.length-1?`1px solid ${P.border}`:"none",fontFamily:"'Nunito',sans-serif"}}><div style={{fontSize:14,fontWeight:700,color:P.text}}>{a.title}</div>{a.author&&<div style={{fontSize:12,color:P.muted}}>{a.author}</div>}</div>)}</div>}
     {/* Books format filter */}
     {searchMode==="books"&&<div style={{display:"flex",gap:6,marginBottom:14}}>
       {[["all","All Formats"],["paperback","Paperback"],["hardcover","Hardcover"]].map(([v,l])=>(
@@ -2134,7 +2154,7 @@ function ShopCheckModal({books,onAdd,onClose}) {
 }
 
 // ─── About Modal ──────────────────────────────────────────────────────────────
-const APP_VERSION="3.37";
+const APP_VERSION="3.38";
 const HELP_SECTIONS=[
   {title:"Adding Books",icon:"➕",body:`Tap the ＋ button (center of the bottom bar) to add a book three ways:\n• 📷 Scan Barcode — point your camera at any ISBN barcode for instant lookup\n• 🛒 Check Library — quickly see if you already own something while shopping\n• 🔍 Search — search by title, author, or ISBN`},
   {title:"Tracking Your Reading",icon:"📖",body:`Open any book card to update its status (Owned, Reading, Read, DNF, Wishlist). While a book is in Reading, use the Progress button to log your current page or listening time. Your reading progress appears as a bar on the card.`},
@@ -2543,21 +2563,147 @@ function StatsScreen({books,goal}) {
 }
 
 // ─── Wishlist Export ──────────────────────────────────────────────────────────
-function WishlistExport({books,onClose}) {
+const PRIO_LABEL = ["", "Nice to have", "Really want", "Top pick"];
+const esc = s => String(s||"").replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function formatLabel(b) {
+  const f=b.bookFormat||"physical";
+  if(f==="ebook")return "Ebook"; if(f==="audiobook")return "Audiobook";
+  return {paperback:"Paperback",hardcover:"Hardcover",mass_market:"Mass market paperback"}[b.bookBinding]||"";
+}
+const DEFAULT_EXPORT = {heading:"My Book Wishlist", to:"", message:"", sort:"priority", amazon:true, bn:false, hpb:false, price:true, format:true, prio:true, notes:false, year:true, compact:false};
+
+function WishlistExport({books,onUpdate,onClose}) {
   const wl=books.filter(b=>b.status==="wishlist");
-  function email(){const w=window.open("","_blank");const tip='<div style="background:#f5f0e8;border-radius:8px;padding:14px 18px;margin-bottom:24px;font-size:13px;color:#5a3e28;font-family:Arial,sans-serif">📋 <strong>To email this list:</strong> Select all (Ctrl+A / ⌘+A), copy (Ctrl+C / ⌘+C), then paste into Gmail, Outlook, or Apple Mail.</div>';w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>My Wishlist</title><style>body{font-family:Georgia,serif;max-width:720px;margin:40px auto;color:#2c1a0e;line-height:1.65}h1{margin-bottom:4px}.sub{color:#7a5c3a;margin-bottom:28px}.book{margin-bottom:20px;padding-bottom:20px;border-bottom:1px solid #e0d0b8}.title{font-size:16px;font-weight:bold;margin:0 0 2px}.auth{color:#7a5c3a;font-size:13px}.price{display:inline-block;background:#e8f5e9;color:#2e7d32;border-radius:4px;padding:1px 8px;font-size:12px;font-weight:700;margin-left:6px}.links{display:flex;gap:14px;margin-top:6px}.links a{font-size:12px;color:#1a3c5e;text-decoration:none}</style></head><body>${tip}<h1>📚 My Book Wishlist</h1><p class="sub">${new Date().toLocaleDateString()} · ${wl.length} books</p>${wl.map((b,i)=>{const l=pLinks(b);return`<div class="book"><div class="title">${i+1}. ${b.title}${b.price?`<span class="price">${b.price}</span>`:""}</div><div class="auth">by ${b.authors?.[0]||"Unknown"} ${b.year?`(${b.year})`:""}</div><div class="links"><a href="${l.amazon}">🛒 Amazon</a> · <a href="${l.bn}">📗 Barnes &amp; Noble</a> · <a href="${l.hpb}">🏷 Half Price Books</a></div></div>`;}).join("")}</body></html>`);w.document.close();onClose();}
-  function text(){
-    const body=wl.slice(0,5).map((b,i)=>{const l=pLinks(b);return`${i+1}. ${b.title} by ${b.authors?.[0]||"?"}\n   Amazon: ${l.amazon}\n   B&N: ${l.bn}`;}).join("\n\n")+"\n\n(See all in Bookshelf app)";
-    nativeShare("My Book Wishlist",body,()=>window.open(`sms:?&body=${encodeURIComponent(body)}`));
-    onClose();
+  const [o,setO]=useState(()=>({...DEFAULT_EXPORT,...(load("exportPrefs",{})||{})}));
+  const [sel,setSel]=useState(()=>new Set(wl.map(b=>b.id)));
+  const [q,setQ]=useState("");
+  const [override,setOverride]=useState(null);
+  const [copied,setCopied]=useState(false);
+  const setOpt=patch=>{setO(p=>{const n={...p,...patch};save("exportPrefs",n);return n;});setOverride(null);};
+  const toggle=id=>{setSel(s=>{const n=new Set(s);n.has(id)?n.delete(id):n.add(id);return n;});setOverride(null);};
+  const pick=fn=>{setSel(new Set(wl.filter(fn).map(b=>b.id)));setOverride(null);};
+  const setPrio=b=>onUpdate&&onUpdate({...b,giftPriority:((b.giftPriority||0)+1)%4});
+
+  const chosen=useMemo(()=>{
+    const list=wl.filter(b=>sel.has(b.id));
+    const by={priority:(a,b)=>(b.giftPriority||0)-(a.giftPriority||0)||a.title.localeCompare(b.title),
+      title:(a,b)=>a.title.localeCompare(b.title),
+      author:(a,b)=>(a.authors?.[0]||"").localeCompare(b.authors?.[0]||"")||a.title.localeCompare(b.title),
+      recent:(a,b)=>(b.addedAt||0)-(a.addedAt||0)};
+    return list.sort(by[o.sort]||by.priority);
+  },[wl,sel,o.sort]);
+
+  function lineFor(b,i){
+    const l=pLinks(b),a=b.authors?.[0]||"";
+    const stars=o.prio&&b.giftPriority>0?` ${"★".repeat(b.giftPriority)}`:"";
+    if(o.compact){
+      const link=o.amazon?` ${l.amazon}`:o.bn?` ${l.bn}`:o.hpb?` ${l.hpb}`:"";
+      return `${i+1}. ${b.title}${a?` — ${a}`:""}${stars}${link}`;
+    }
+    const lines=[`${i+1}. ${b.title}${a?` by ${a}`:""}${o.year&&b.year?` (${b.year})`:""}${stars}`];
+    if(o.prio&&b.giftPriority>0)lines.push(`   ${PRIO_LABEL[b.giftPriority]}`);
+    if(o.format&&formatLabel(b))lines.push(`   Format: ${formatLabel(b)}`);
+    if(o.price&&b.price)lines.push(`   Price: ${b.price}`);
+    if(o.notes&&b.notes?.trim())lines.push(`   Note: ${b.notes.trim()}`);
+    if(o.amazon)lines.push(`   Amazon: ${l.amazon}`);
+    if(o.bn)lines.push(`   B&N: ${l.bn}`);
+    if(o.hpb)lines.push(`   Half Price Books: ${l.hpb}`);
+    return lines.join("\n");
   }
-  function pdf(){const w=window.open("","_blank");w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>My Wishlist</title><style>body{font-family:Georgia,serif;max-width:720px;margin:40px auto;color:#2c1a0e;line-height:1.65}h1{margin-bottom:4px}.sub{color:#7a5c3a;margin-bottom:28px}.book{margin-bottom:20px;padding-bottom:20px;border-bottom:1px solid #e0d0b8}.title{font-size:16px;font-weight:bold;margin:0 0 2px}.auth{color:#7a5c3a;font-size:13px}.price{display:inline-block;background:#e8f5e9;color:#2e7d32;border-radius:4px;padding:1px 8px;font-size:12px;font-weight:700;margin-left:6px}.links{display:flex;gap:14px;margin-top:6px}.links a{font-size:12px;color:#1a3c5e}</style></head><body><h1>📚 My Book Wishlist</h1><p class="sub">${new Date().toLocaleDateString()} · ${wl.length} books</p>${wl.map((b,i)=>{const l=pLinks(b);return`<div class="book"><div class="title">${i+1}. ${b.title}${b.price?`<span class="price">${b.price}</span>`:""}</div><div class="auth">by ${b.authors?.[0]||"Unknown"} ${b.year?`(${b.year})`:""}</div><div class="links"><a href="${l.amazon}">🛒 Amazon</a><a href="${l.bn}">📗 Barnes & Noble</a><a href="${l.hpb}">🏷 Half Price Books</a></div></div>`;}).join("")}</body></html>`);w.document.close();w.onload=()=>{w.focus();w.print();};}
+  const generated=useMemo(()=>{
+    const head=[];
+    if(o.to.trim())head.push(`Hi ${o.to.trim()},`,"");
+    if(o.message.trim())head.push(o.message.trim(),"");
+    head.push(`📚 ${o.heading.trim()||"My Book Wishlist"}${chosen.length?` (${chosen.length})`:""}`,"");
+    return head.join("\n")+chosen.map(lineFor).join(o.compact?"\n":"\n\n");
+  },[o,chosen]);
+  const text=override!==null?override:generated;
+  const empty=chosen.length===0;
+
+  function doShare(){nativeShare(o.heading||"My Book Wishlist",text,()=>copy());}
+  function email(){window.open(`mailto:?subject=${encodeURIComponent(o.heading||"My Book Wishlist")}&body=${encodeURIComponent(text)}`);}
+  function sms(){window.open(`sms:?&body=${encodeURIComponent(text)}`);}
+  async function copy(){try{await navigator.clipboard.writeText(text);setCopied(true);setTimeout(()=>setCopied(false),2000);}catch{}}
+  function pdf(){
+    const w=window.open("","_blank");if(!w)return;
+    const rows=chosen.map((b,i)=>{const l=pLinks(b);const meta=[o.year&&b.year,o.format&&formatLabel(b)].filter(Boolean).join(" · ");
+      const links=[o.amazon&&`<a href="${l.amazon}">🛒 Amazon</a>`,o.bn&&`<a href="${l.bn}">📗 Barnes &amp; Noble</a>`,o.hpb&&`<a href="${l.hpb}">🏷 Half Price Books</a>`].filter(Boolean).join("");
+      return `<div class="book"><div class="title">${i+1}. ${esc(b.title)}${o.prio&&b.giftPriority>0?`<span class="star">${"★".repeat(b.giftPriority)} ${PRIO_LABEL[b.giftPriority]}</span>`:""}${o.price&&b.price?`<span class="price">${esc(b.price)}</span>`:""}</div><div class="auth">by ${esc(b.authors?.[0]||"Unknown")}${meta?` · ${esc(meta)}`:""}</div>${o.notes&&b.notes?.trim()?`<div class="note">${esc(b.notes.trim())}</div>`:""}${links?`<div class="links">${links}</div>`:""}</div>`;}).join("");
+    w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${esc(o.heading)}</title><style>body{font-family:Georgia,serif;max-width:720px;margin:40px auto;color:#2c1a0e;line-height:1.65;padding:0 16px}h1{margin-bottom:4px}.sub{color:#7a5c3a;margin-bottom:20px}.msg{background:#f6f0e6;border-radius:8px;padding:12px 16px;margin-bottom:24px;white-space:pre-wrap}.book{margin-bottom:18px;padding-bottom:18px;border-bottom:1px solid #e0d0b8}.title{font-size:16px;font-weight:bold}.auth{color:#7a5c3a;font-size:13px}.note{font-size:13px;font-style:italic;margin-top:4px}.price,.star{display:inline-block;border-radius:4px;padding:1px 8px;font-size:12px;font-weight:700;margin-left:8px}.price{background:#e8f5e9;color:#2e7d32}.star{background:#fff4d6;color:#a06a00}.links{display:flex;gap:14px;margin-top:6px}.links a{font-size:12px;color:#1a3c5e}</style></head><body><h1>📚 ${esc(o.heading||"My Book Wishlist")}</h1><p class="sub">${o.to.trim()?`For ${esc(o.to.trim())} · `:""}${new Date().toLocaleDateString()} · ${chosen.length} book${chosen.length!==1?"s":""}</p>${o.message.trim()?`<div class="msg">${esc(o.message.trim())}</div>`:""}${rows}</body></html>`);
+    w.document.close();w.onload=()=>{w.focus();w.print();};
+  }
+
+  const lbl={display:"block",fontFamily:"'Nunito',sans-serif",fontSize:11,color:P.muted,fontWeight:700,textTransform:"uppercase",letterSpacing:.5,marginBottom:6};
+  const inp={width:"100%",border:`1.5px solid ${P.border}`,borderRadius:10,padding:"10px 12px",fontFamily:"'Nunito',sans-serif",fontSize:14,background:P.bgSurface,color:P.text,outline:"none",boxSizing:"border-box"};
+  const chip=(on)=>({background:on?P.accent:P.bgSurface,color:on?"#fff":P.textLt,border:`1px solid ${on?P.accent:P.border}`,borderRadius:20,padding:"6px 12px",fontFamily:"'Nunito',sans-serif",fontSize:12,fontWeight:700,cursor:"pointer"});
+  const sect={marginBottom:20};
+  const shown=wl.filter(b=>!q.trim()||(b.title+" "+(b.authors||[]).join(" ")).toLowerCase().includes(q.trim().toLowerCase()));
+  const toggles=[["amazon","🛒 Amazon link"],["bn","📗 B&N link"],["hpb","🏷 Half Price link"],["price","Price"],["format","Format"],["year","Year"],["prio","Priority"],["notes","My notes"]];
+  const actBtn=(on)=>({flex:1,minWidth:96,background:on?`linear-gradient(135deg,${P.accent},${P.accentDk})`:P.bgSurface,color:on?"#fff":P.muted,border:`1px solid ${on?P.accent:P.border}`,borderRadius:12,padding:"12px 8px",fontFamily:"'Nunito',sans-serif",fontWeight:800,fontSize:13,cursor:on?"pointer":"default",opacity:on?1:.6});
+
   return <div>
-    <h3 style={{fontFamily:"'Playfair Display',serif",color:P.text,marginTop:0,fontSize:20,marginBottom:6}}>Export Wishlist</h3>
-    <p style={{fontFamily:"'Nunito',sans-serif",color:P.muted,fontSize:13,marginBottom:18}}>{wl.length} book{wl.length!==1?"s":""} on your wishlist</p>
-    <div style={{display:"flex",flexDirection:"column",gap:10}}>
-      {[[email,"📧","Email","Full list with all buy links"],[text,"💬","Text","Top 5 picks via SMS"],[pdf,"📄","Save as PDF","Print-ready with all links"]].map(([fn,icon,label,desc])=><button key={label} onClick={fn} style={{display:"flex",alignItems:"center",gap:14,background:P.bgCard,border:`1px solid ${P.border}`,borderRadius:14,padding:"14px 16px",cursor:"pointer",textAlign:"left",transition:"border-color .15s"}} onMouseEnter={e=>e.currentTarget.style.borderColor=P.accent} onMouseLeave={e=>e.currentTarget.style.borderColor=P.border}><span style={{fontSize:28,flexShrink:0}}>{icon}</span><div><div style={{fontFamily:"'Nunito',sans-serif",fontWeight:800,fontSize:15,color:P.text}}>{label}</div><div style={{fontFamily:"'Nunito',sans-serif",fontSize:12,color:P.muted,marginTop:2}}>{desc}</div></div></button>)}
+    <h3 style={{fontFamily:"'Playfair Display',serif",color:P.text,marginTop:0,fontSize:20,marginBottom:4}}>Share Wishlist</h3>
+    <p style={{fontFamily:"'Nunito',sans-serif",color:P.muted,fontSize:13,marginBottom:18}}>Pick the books, choose what to include, add a message, then send.</p>
+
+    {/* 1. Books */}
+    <div style={sect}>
+      <label style={lbl}>1 · Books ({sel.size} of {wl.length} selected)</label>
+      <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:8}}>
+        <button style={chip(false)} onClick={()=>pick(()=>true)}>All</button>
+        <button style={chip(false)} onClick={()=>pick(()=>false)}>None</button>
+        <button style={chip(false)} onClick={()=>pick(b=>b.giftPriority===3)}>★★★ Top picks</button>
+        <button style={chip(false)} onClick={()=>pick(b=>(b.giftPriority||0)>0)}>Any priority</button>
+      </div>
+      {wl.length>6&&<input value={q} onChange={e=>setQ(e.target.value)} placeholder="Filter list…" style={{...inp,marginBottom:8}}/>}
+      <div style={{maxHeight:260,overflowY:"auto",border:`1px solid ${P.border}`,borderRadius:12,background:P.bgCard}}>
+        {shown.length===0&&<div style={{padding:16,textAlign:"center",color:P.muted,fontSize:13}}>{wl.length===0?"Your wishlist is empty.":"No matches."}</div>}
+        {shown.map((b,i)=><div key={b.id} style={{display:"flex",alignItems:"center",gap:10,padding:"9px 12px",borderBottom:i<shown.length-1?`1px solid ${P.border}`:"none"}}>
+          <div onClick={()=>toggle(b.id)} style={{width:22,height:22,borderRadius:6,border:`2px solid ${sel.has(b.id)?P.accent:P.border}`,background:sel.has(b.id)?P.accent:"transparent",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0,cursor:"pointer",color:"#fff",fontSize:13}}>{sel.has(b.id)&&"✓"}</div>
+          <div onClick={()=>toggle(b.id)} style={{flex:1,minWidth:0,cursor:"pointer"}}>
+            <div style={{fontFamily:"'Playfair Display',serif",fontWeight:700,fontSize:13,color:P.text,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{b.title}</div>
+            <div style={{fontFamily:"'Nunito',sans-serif",fontSize:11,color:P.muted,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{b.authors?.[0]}</div>
+          </div>
+          <button onClick={()=>setPrio(b)} title="Tap to set priority" style={{...chip((b.giftPriority||0)>0),padding:"4px 9px",minWidth:56,color:(b.giftPriority||0)>0?"#fff":P.muted}}>{(b.giftPriority||0)>0?"★".repeat(b.giftPriority):"☆"}</button>
+        </div>)}
+      </div>
+      <div style={{fontFamily:"'Nunito',sans-serif",fontSize:11,color:P.muted,marginTop:6}}>Tap the star on a book to rank it: ★ nice to have · ★★ really want · ★★★ top pick.</div>
     </div>
+
+    {/* 2. Include */}
+    <div style={sect}>
+      <label style={lbl}>2 · What to include</label>
+      <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:10}}>
+        {toggles.map(([k,l])=><button key={k} onClick={()=>setOpt({[k]:!o[k]})} style={chip(o[k])}>{o[k]?"✓ ":""}{l}</button>)}
+        <button onClick={()=>setOpt({compact:!o.compact})} style={chip(o.compact)}>{o.compact?"✓ ":""}Compact (short texts)</button>
+      </div>
+      <label style={lbl}>Sort by</label>
+      <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
+        {[["priority","Priority"],["title","Title"],["author","Author"],["recent","Recently added"]].map(([v,l])=><button key={v} onClick={()=>setOpt({sort:v})} style={chip(o.sort===v)}>{l}</button>)}
+      </div>
+    </div>
+
+    {/* 3. Message */}
+    <div style={sect}>
+      <label style={lbl}>3 · Personalize</label>
+      <input value={o.heading} onChange={e=>setOpt({heading:e.target.value})} placeholder="Title (e.g. Christmas Wishlist)" style={{...inp,marginBottom:8}}/>
+      <input value={o.to} onChange={e=>setOpt({to:e.target.value})} placeholder="Recipient name (optional)" style={{...inp,marginBottom:8}}/>
+      <textarea value={o.message} onChange={e=>setOpt({message:e.target.value})} rows={2} placeholder="Message (optional) — e.g. Any of these would make my day!" style={{...inp,resize:"vertical"}}/>
+    </div>
+
+    {/* 4. Preview + send */}
+    <div style={sect}>
+      <label style={lbl}>4 · Preview <span style={{textTransform:"none",letterSpacing:0,fontWeight:600}}>(tap to edit before sending)</span>{override!==null&&<button onClick={()=>setOverride(null)} style={{marginLeft:8,background:"none",border:"none",color:P.accentLt,fontSize:11,fontWeight:700,cursor:"pointer"}}>Reset</button>}</label>
+      <textarea value={text} onChange={e=>setOverride(e.target.value)} rows={8} style={{...inp,fontSize:12,lineHeight:1.5,resize:"vertical",fontFamily:"ui-monospace,Menlo,monospace"}}/>
+      <div style={{fontFamily:"'Nunito',sans-serif",fontSize:11,color:text.length>600?P.gold:P.muted,marginTop:4}}>{text.length.toLocaleString()} characters{text.length>600?" — long for a text message; try Compact or fewer books":""}</div>
+    </div>
+    <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+      <button disabled={empty} onClick={doShare} style={actBtn(!empty)}>↑ Share</button>
+      <button disabled={empty} onClick={email} style={actBtn(!empty)}>📧 Email</button>
+      <button disabled={empty} onClick={sms} style={actBtn(!empty)}>💬 Text</button>
+      <button disabled={empty} onClick={copy} style={actBtn(!empty)}>{copied?"✓ Copied":"📋 Copy"}</button>
+      <button disabled={empty} onClick={pdf} style={actBtn(!empty)}>📄 PDF</button>
+    </div>
+    <button onClick={onClose} style={{width:"100%",marginTop:12,background:"none",border:"none",color:P.muted,fontFamily:"'Nunito',sans-serif",fontSize:13,cursor:"pointer",padding:8}}>Close</button>
   </div>;
 }
 
@@ -3955,7 +4101,7 @@ function App({ user }) {
     {showAdd        &&<Sheet onClose={()=>setShowAdd(false)}><AddModal books={books} onAdd={addBook} onAddWishlist={addToWishlist} onClose={()=>setShowAdd(false)}/></Sheet>}
     {discoverySearch&&<Sheet onClose={()=>setDiscoverySearch(null)}><AddModal books={books} onAdd={addBook} onAddWishlist={addToWishlist} onClose={()=>setDiscoverySearch(null)} initialSearchMode={discoverySearch.mode} initialSearchQuery={discoverySearch.query}/></Sheet>}
     {selected       &&<Sheet onClose={()=>setSelected(null)} noPad><DetailModal book={selected} onClose={()=>setSelected(null)} onUpdate={b=>{updateBook(b);setSelected(null);}} onDelete={deleteBook} onLogProgress={b=>{setProgressBook(b);setSelected(null);}} onLogHighlights={b=>{setHighlightBook(b);setSelected(null);}} onLogLoan={b=>{setLoanBook(b);setSelected(null);}} onFindSeries={b=>{setSelected(null);findSeriesForBook(b);}} onFindAuthor={author=>{setSelected(null);setDiscoverySearch({mode:"author",query:author});}} customShelves={customShelves}/></Sheet>}
-    {showExport     &&<Sheet onClose={()=>setShowExport(false)}><WishlistExport books={books} onClose={()=>setShowExport(false)}/></Sheet>}
+    {showExport     &&<Sheet onClose={()=>setShowExport(false)}><WishlistExport books={books} onUpdate={updateBook} onClose={()=>setShowExport(false)}/></Sheet>}
     {showGoalSetup  &&<Sheet onClose={()=>setShowGoalSetup(false)}><GoalSetup goal={readingGoal} onSave={setReadingGoal} onClose={()=>setShowGoalSetup(false)}/></Sheet>}
     {progressBook   &&<Sheet onClose={()=>setProgressBook(null)}><ReadingProgressModal book={progressBook} onSave={b=>{updateBook(b);setProgressBook(null);}} onClose={()=>setProgressBook(null)}/></Sheet>}
     {highlightBook  &&<Sheet onClose={()=>setHighlightBook(null)}><HighlightsModal book={highlightBook} onSave={b=>{updateBook(b);setHighlightBook(null);}} onClose={()=>setHighlightBook(null)}/></Sheet>}
